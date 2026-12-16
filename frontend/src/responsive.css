@@ -1,0 +1,650 @@
+@media (min-height: 950px) and (min-width: 1250px) {
+  .panel-head h2 {
+    font-size: 18px;
+  }
+  .tabs button,
+  .gap,
+  .speed-line,
+  .sentence,
+  .blend-name select,
+  .dial > span,
+  .quiet {
+    font-size: 14px;
+  }
+  .number-box {
+    height: 35px;
+  }
+  .blend-row {
+    min-height: 40px;
+  }
+}
+@media (max-width: 1200px) {
+  :root {
+    --pad: 16px;
+    --gap: 12px;
+  }
+  .workspace {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  .rail {
+    padding: 10px 8px;
+  }
+  .rail button {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .rail .nav span,
+  .rail-bottom span,
+  .rail-bottom b,
+  .saved-rail h3,
+  .rail-voice span:last-child {
+    display: none;
+  }
+  .script-tools {
+    gap: 5px;
+  }
+  .generate-view {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  }
+  .blend-row {
+    gap: 9px;
+  }
+}
+@media (max-height: 825px) and (min-width: 941px) {
+  :root {
+    --pad: 15px;
+    --gap: 11px;
+  }
+  .topbar {
+    height: 56px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .brand svg {
+    width: 43px;
+  }
+  .dock {
+    min-height: 70px;
+    padding-block: 9px;
+  }
+  .generate-view {
+    grid-template-rows: minmax(266px, 1.05fr) minmax(250px, 1fr);
+  }
+  .blend .panel-head {
+    margin-bottom: 9px;
+  }
+  .blend > .ratio-bar {
+    margin: 9px 0 6px;
+  }
+  .blend-rows {
+    gap: 3px;
+  }
+  .blend-row {
+    min-height: 31px;
+  }
+  .blend-actions {
+    margin-top: 5px;
+  }
+  .script-field {
+    margin-block: 10px 7px;
+  }
+  .script-field textarea {
+    padding: 11px 14px 0;
+    font-size: 16px;
+  }
+  .tabs {
+    margin-top: 0;
+  }
+  .tabs button {
+    height: 36px;
+  }
+  .timing-main {
+    margin: 9px 0 3px;
+  }
+  .sentence {
+    min-height: 39px;
+    padding-block: 4px;
+  }
+  .fx-foot {
+    padding-top: 11px;
+  }
+  .dial-face {
+    max-width: 65px;
+  }
+  .dial {
+    gap: 7px;
+  }
+  footer {
+    height: 29px;
+  }
+}
+@media (max-width: 1060px) {
+  .script-tools .quiet {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 5px;
+  }
+  .blend-name {
+    width: 94px;
+  }
+  .dial .number-box {
+    font-size: 11.5px;
+    padding-inline: 5px;
+  }
+  .dial .number-box span {
+    font-size: 10px;
+  }
+  .dial {
+    font-size: 11.5px;
+  }
+  .dial-face {
+    width: 51px;
+  }
+  .tabs button {
+    font-size: 12px;
+  }
+  .gap,
+  .speed-line {
+    gap: 8px;
+  }
+  .dial > span {
+    margin-top: -4px;
+  }
+  .transport {
+    gap: 11px;
+  }
+  .technical {
+    gap: 6px;
+  }
+}
+@media (max-width: 940px) {
+  .topbar {
+    height: 57px;
+    padding: 0 15px;
+  }
+  .brand {
+    font-size: 16px;
+    gap: 8px;
+  }
+  .brand svg {
+    width: 41px;
+  }
+  .model,
+  .divider,
+  .top-actions .icon-btn,
+  .engine code,
+  .generate kbd,
+  .player-buttons .icon-btn {
+    display: none;
+  }
+  .generate-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    height: auto;
+  }
+  .generate-view .panel {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .generate-view .script {
+    grid-row: 1;
+    height: 272px;
+  }
+  .generate-view .blend {
+    grid-row: 2;
+  }
+  .generate-view .delivery {
+    grid-row: 3;
+    min-height: 278px;
+  }
+  .generate-view .finish {
+    grid-row: 4;
+  }
+  .blend-rows {
+    max-height: 260px;
+    flex: none;
+  }
+  .line-settings,
+  .edit-list {
+    flex: none;
+    max-height: 230px;
+  }
+  .dials {
+    margin-block: 18px 23px;
+  }
+  .dial-face {
+    width: clamp(53px, 9vw, 73px);
+  }
+  .dock {
+    padding: 10px 12px;
+    min-height: 70px;
+    gap: 12px;
+  }
+  .render-actions {
+    padding-left: 12px;
+  }
+  .render-actions .generate {
+    min-width: 132px;
+    height: 42px;
+    font-size: 14px;
+  }
+  .title-btn {
+    height: 39px;
+  }
+  .transport-play {
+    width: 38px;
+    height: 38px;
+  }
+  footer {
+    padding-inline: 12px;
+    gap: 13px;
+  }
+  .progress-job progress,
+  .technical {
+    display: none;
+  }
+  .library .panel-head {
+    flex-wrap: wrap;
+  }
+  .library .take-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .take-row .row-tools {
+    grid-row: 2;
+    grid-column: 2 / 4;
+  }
+}
+@media (max-width: 680px) {
+  :root {
+    --gap: 10px;
+    --pad: 14px;
+  }
+  .topbar {
+    gap: 4px;
+    height: 52px;
+    padding: 0 12px;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  .brand svg {
+    width: 34px;
+    height: 35px;
+  }
+  .top-actions {
+    gap: 5px;
+  }
+  .engine {
+    font-size: 0;
+    gap: 0;
+    margin-right: 6px;
+  }
+  .connect {
+    font-size: 11px;
+    padding: 0 8px;
+    gap: 4px;
+    height: 30px;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-top: 6px;
+  }
+  .rail {
+    padding: 0;
+    grid-row: auto;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    display: block;
+  }
+  .rail nav {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .rail .nav {
+    font-size: 12px;
+    gap: 7px;
+    height: 36px;
+    flex: 1;
+  }
+  .rail .nav span {
+    display: block;
+  }
+  .rail .nav .lucide {
+    width: 16px;
+    height: 16px;
+  }
+  .saved-rail,
+  .rail-bottom {
+    display: none;
+  }
+  .top-actions .icon-btn {
+    display: inline-flex;
+  }
+  .workspace main {
+    scroll-padding-bottom: 14px;
+  }
+  .dock {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 13px;
+    min-height: auto;
+  }
+  .transport,
+  .render-actions {
+    width: 100%;
+    padding: 0;
+    border: 0;
+  }
+  .transport .track {
+    height: 23px;
+  }
+  .download {
+    padding: 0 9px;
+  }
+  .download span {
+    display: none;
+  }
+  .render-actions .generate {
+    flex: 1;
+    height: 40px;
+  }
+  .track-info {
+    gap: 6px;
+  }
+  .track-name {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .track-info code {
+    font-size: 10px;
+  }
+  .track-name > span {
+    display: none;
+  }
+  .track-name b {
+    max-width: 100%;
+  }
+  .toast {
+    bottom: 165px;
+    width: max-content;
+  }
+  footer {
+    gap: 7px;
+  }
+  .undo {
+    font-size: 10px;
+  }
+  .queue-link {
+    padding-left: 9px;
+  }
+  .progress-job {
+    min-width: 0;
+  }
+  .progress-job > div {
+    min-width: 0;
+    gap: 5px;
+  }
+  footer:has(.progress-job) .undo {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .blend-row {
+    gap: 7px;
+  }
+  .blend-name {
+    width: 86px;
+    gap: 6px;
+  }
+  .blend-name select {
+    font-size: 12px;
+  }
+  .blend-row .share {
+    font-size: 11px;
+    width: 42px;
+  }
+  .blend-row .number-box {
+    width: 48px;
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  .script-tools {
+    gap: 1px;
+    justify-content: space-between;
+  }
+  .script-tools .quiet {
+    font-size: 11px;
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .script-tools .quiet:last-child {
+    margin-left: 0;
+  }
+  .script-tools .quiet:last-child .lucide {
+    display: none;
+  }
+  .panel-head h2 {
+    font-size: 15px;
+    gap: 7px;
+  }
+  h2 .lucide {
+    width: 16px;
+  }
+  .switcher button {
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+  .language {
+    font-size: 11px;
+  }
+  .speed-line,
+  .gap {
+    font-size: 12px;
+  }
+  .speed-line {
+    flex-wrap: wrap;
+  }
+  .speed-line .fader {
+    display: none;
+  }
+  .timing-main {
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .speed-line .number-box,
+  .gap .number-box {
+    width: 68px;
+    font-size: 11px;
+  }
+  .sentence {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .tabs {
+    gap: 12px;
+  }
+  .tabs button {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .tabs button b {
+    font-size: 10px;
+    padding: 1px 3px;
+  }
+  .dials {
+    gap: 4px;
+  }
+  .dial {
+    font-size: 10px;
+  }
+  .dial-face {
+    width: clamp(43px, 12.5vw, 60px);
+  }
+  .dial .number-box {
+    gap: 1px;
+    padding: 0 3px;
+    font-size: 10px;
+  }
+  .dial .number-box span {
+    font-size: 9px;
+  }
+  .dial > span {
+    margin-top: -4px;
+  }
+  dialog.modal {
+    padding: 16px;
+  }
+  .combo-menu button span {
+    display: none;
+  }
+  .form-body .actions .basic,
+  .form-body .actions .primary {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 367px) {
+  .tabs {
+    gap: 8px;
+  }
+  .tabs button {
+    font-size: 10px;
+  }
+  .script-tools .lucide {
+    display: none;
+  }
+  .script-tools .quiet {
+    font-size: 10px;
+  }
+  .blend-row {
+    gap: 4px;
+  }
+  .dial .number-box span {
+    display: none;
+  }
+  .rail .nav {
+    gap: 5px;
+  }
+  .dial .number-box input {
+    text-align: center;
+  }
+  .blend-name {
+    width: 77px;
+  }
+  .dial {
+    font-size: 9px;
+  }
+  .gap,
+  .speed-line {
+    flex-direction: column;
+    flex: 1;
+  }
+}
+
+/* The MCP App is a single self-contained sandboxed document. */
+body.micro {
+  min-width: 0;
+  --pad: 14px;
+  background: #1a1920;
+}
+.micro-view,
+.micro-form,
+.micro-controls,
+.micro-player,
+.micro-state {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.micro-view {
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.micro-view p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.micro-view .brand {
+  font-size: 13px;
+  gap: 7px;
+}
+.micro-view .brand svg {
+  height: 29px;
+  width: 34px;
+}
+.micro-picker,
+.micro-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.micro-form textarea.field {
+  padding: 12px;
+  height: auto;
+  resize: vertical;
+  min-height: 84px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.micro-player audio {
+  width: 100%;
+  height: 44px;
+}
+.micro-player .with-icon {
+  color: var(--green);
+  font-size: 12px;
+}
+.micro-player {
+  gap: 7px;
+}
+.micro .combo-menu {
+  position: relative;
+  width: 100%;
+  max-height: 175px;
+  top: 5px;
+}
+.micro .script {
+  height: 235px;
+}
+.micro .blend-rows {
+  max-height: 210px;
+  flex: none;
+}
+.micro .delivery {
+  min-height: 258px;
+}
+.micro .edit-list,
+.micro .line-settings {
+  flex: none;
+  max-height: 154px;
+}
+.micro .dials {
+  margin: 17px -5px 20px;
+}
+.micro .micro-actions {
+  position: sticky;
+  bottom: 0;
+  background: #1a1920;
+  padding-block: 6px;
+  z-index: 3;
+}
+.micro .micro-controls {
+  max-height: 560px;
+  overflow: auto;
+  grid-auto-rows: max-content;
+  scrollbar-gutter: stable;
+}
+.micro .voice-input .selected-name {
+  display: none;
+}
+.micro dialog.modal {
+  max-height: 90vh;
+}

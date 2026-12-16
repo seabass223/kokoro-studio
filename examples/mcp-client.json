@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kokoro": {
+      "command": "python",
+      "args": ["-X", "utf8", "C:\\path\\to\\kokoro-studio\\studio.py", "stdio"]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "voice_id": "reader",
+  "name": "Reader",
+  "sample_text": "Look up at the stars. Can you find the moon?",
+  "settings": {
+    "blend": {
+      "af_heart": 60,
+      "af_sarah": 25,
+      "af_bella": 15
+    },
+    "language": "en-us",
+    "sentence_speeds": [
+      0.95,
+      1.05
+    ],
+    "pauses": [
+      {
+        "after": "up",
+        "ms": 180
+      }
+    ],
+    "pause_clock": "source",
+    "varispeed": 0.98,
+    "room": 0.1,
+    "output_hz": 48000
+  }
+}

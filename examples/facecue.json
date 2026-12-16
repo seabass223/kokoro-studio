@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "title": "Stargazing",
+  "actors": {
+    "guide": {
+      "name": "Reader",
+      "studioVoice": "reader@1",
+      "expression": "warm"
+    }
+  },
+  "lines": [
+    {
+      "id": "stars",
+      "actor": "guide",
+      "text": "Look up at the stars. Can you find the moon?",
+      "beats": [
+        {
+          "on": "stars",
+          "gesture": "lookUp"
+        },
+        {
+          "on": "moon",
+          "gesture": "nod"
+        }
+      ]
+    }
+  ]
+}

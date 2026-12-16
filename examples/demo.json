@@ -1,0 +1,9 @@
+{
+  "text": "Look up at the stars. Can you find the moon?",
+  "voice_id": "reader@1",
+  "settings": {
+    "lead_ms": 200
+  },
+  "title": "Stargazing",
+  "project": "Night sky"
+}

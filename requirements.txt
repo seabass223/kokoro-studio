@@ -1,0 +1,12 @@
+# Tested on CPython 3.12, 64-bit Windows
+numpy==2.5.3
+scipy==1.18.1
+onnx==1.23.2
+onnxruntime==1.32.0
+huggingface-hub==2.2.0
+espeakng-loader==0.2.4
+pydantic==2.14.1
+fastapi==0.161.1
+uvicorn==0.54.0
+httpx==0.28.1
+mcp==2.3.0

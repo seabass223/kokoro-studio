@@ -197,7 +197,7 @@ def _peaks(pcm: np.ndarray) -> list[float]:
     return [round(float(np.max(np.abs(x))) / 32767, 4) for x in np.array_split(pcm, 320) if x.size]
 
 
-def finish(audio: np.ndarray, settings: Settings) -> tuple[dict[str, bytes], dict]:
+def mix(audio: np.ndarray, settings: Settings):
     if settings.highpass_hz:
         audio = highpass(audio, settings.highpass_hz)
     if settings.deess:
@@ -206,15 +206,24 @@ def finish(audio: np.ndarray, settings: Settings) -> tuple[dict[str, bytes], dic
     hz = settings.output_hz
     speech = signal.resample_poly(audio, ratio.numerator, ratio.denominator)
     speech = np.pad(speech, (round(settings.lead_ms * hz / 1000), round(settings.tail_ms * hz / 1000)))
-    dry_peaks = None
+    mono = None
     if not settings.room:
         pcm, reduction = _level(speech, settings.normalize, settings.gain_db)
-        files = {}
     else:
         # Keep a clean mono stem alongside the stereo mix. Only the room uses random numbers.
         mono, _ = _level(speech, settings.normalize, 0)
         wet = _reflections(mono, settings)
         pcm, reduction = _level(wet, settings.normalize, settings.gain_db)
+    return pcm, mono, reduction
+
+
+def finish(audio: np.ndarray, settings: Settings) -> tuple[dict[str, bytes], dict]:
+    pcm, mono, reduction = mix(audio, settings)
+    hz = settings.output_hz
+    ratio = resampling(settings)
+    dry_peaks = None
+    files = {}
+    if mono is not None:
         files = {"dry.wav": wav_bytes(mono, hz)}
         dry_peaks = _peaks(mono)
     files["audio.wav"] = wav_bytes(pcm, hz)
@@ -224,7 +233,7 @@ def finish(audio: np.ndarray, settings: Settings) -> tuple[dict[str, bytes], dic
         "sample_rate": hz,
         "channels": 2 if settings.room else 1,
         "seconds": round(len(pcm) / hz, 6),
-        "dry_seconds": round(len(speech) / hz, 6),
+        "dry_seconds": round(len(mono if mono is not None else pcm) / hz, 6),
         "peak_dbfs": round(20 * math.log10(max(peak, 1e-9)), 3),
         "gain_reduction_db": reduction,
         "pitch_change_semitones": round(12 * math.log2(settings.varispeed), 4),

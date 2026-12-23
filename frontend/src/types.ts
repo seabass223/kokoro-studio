@@ -6,6 +6,31 @@ export interface BaseVoice {
 }
 export type Mode = 'text' | 'phonemes'
 export type PauseCue = { after: string; ms: number; occurrence: number; anchor_ms?: number | null }
+export type PitchCue = {
+  word: string
+  occurrence?: number
+  phone_start?: number | null
+  phone_end?: number | null
+  preset?: string | null
+  points?: number[] | null
+  strength?: number
+}
+export type PitchTarget = {
+  word: string
+  occurrence: number
+  pass_index: number
+  phones: string[]
+  offsets: number[]
+}
+export type PitchPresets = Record<string, { label: string; points: number[]; use: string }>
+export type PitchTrace = {
+  edges: number[]
+  natural_hz: number[]
+  edited_hz: number[]
+  frame_ms: number
+  voiced_hz: number
+  targets: PitchTarget[]
+}
 export interface Settings {
   blend: Record<string, number>
   language: string
@@ -14,6 +39,7 @@ export interface Settings {
   style_row: number | null
   pronunciations: Record<string, string>
   pauses: PauseCue[]
+  pitch?: PitchCue[]
   gap_ms: number
   lead_ms: number
   tail_ms: number
@@ -58,6 +84,9 @@ export interface Draft {
   title: string
   project: string
 }
+export type Excerpt = Pick<Draft, 'text' | 'mode' | 'settings'> & { pass_index?: number }
+export type Audition = (clip: Excerpt, signal: AbortSignal) => Promise<ArrayBuffer>
+export type AnalyzePitch = (clip: Excerpt, signal: AbortSignal) => Promise<PitchTrace>
 export interface Plan {
   words?: { text: string; phone_count: number }[]
   chunks: {
@@ -69,7 +98,15 @@ export interface Plan {
   }[]
   warnings: string[]
 }
-export type Preview = { phoneme_script: string; request: Draft; plan: Plan; ratios: Record<string, number> }
+export type Preview = {
+  phoneme_script: string
+  phoneme_pitch: PitchCue[]
+  request: Draft
+  plan: Plan
+  ratios: Record<string, number>
+  pitch_targets: PitchTarget[]
+  pitch_presets: PitchPresets
+}
 export interface Take {
   id: string
   title: string

@@ -19,7 +19,7 @@ from .catalog import LANGUAGES, inventory, model_ready
 from .jobs import Jobs
 from .library import FILES, Conflict, Library, library_path
 from .mcp import UI_FILE, build, readable
-from .schema import SaveVoice, SpeechRequest
+from .schema import AuditionRequest, SaveVoice, SpeechRequest
 
 DIST = ROOT / "frontend" / "dist"
 
@@ -167,6 +167,8 @@ def create_app(port=7863, root: Path | None = None, *, engine=None) -> FastAPI:
         return {
             "app": "kokoro-studio",
             "alignment": True,
+            "audition": True,
+            "pitch": True,
             "idle_seconds": app.state.idle_seconds,
             "version": VERSION,
             "ui": (DIST / "index.html").is_file(),
@@ -210,6 +212,34 @@ def create_app(port=7863, root: Path | None = None, *, engine=None) -> FastAPI:
     @app.post("/api/preview")
     def preview(request: SpeechRequest):
         return jobs.preview(request)
+
+    @app.post("/api/audition")
+    async def audition(body: AuditionRequest, request: Request):
+        return await listen(body, request, trace=False)
+
+    @app.post("/api/pitch")
+    async def pitch(body: AuditionRequest, request: Request):
+        return await listen(body, request, trace=True)
+
+    async def listen(body: AuditionRequest, request: Request, *, trace: bool):
+        clip = jobs.audition(body, trace=trace)
+        try:
+            while not clip.done():
+                if await request.is_disconnected():
+                    return Response(status_code=204)
+                await anyio.sleep(0.05)
+            if clip.cancelled():
+                raise RuntimeError("Studio is shutting down.")
+            if trace:
+                return JSONResponse(clip.result(), headers={"Cache-Control": "no-store"})
+            return Response(
+                clip.result(),
+                media_type="audio/wav",
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+        finally:
+            # Stopped playback should not occupy the CPU if it hasn't started yet.
+            clip.cancel()
 
     @app.post("/api/jobs", status_code=202)
     def start(request: SpeechRequest):

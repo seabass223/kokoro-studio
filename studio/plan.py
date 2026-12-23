@@ -9,6 +9,7 @@ from typing import NamedTuple
 from pydantic import Field
 
 from .phonetics import transcribe
+from .pitch import PitchSpan, resolve_pitch
 from .schema import Contract, Mode, Settings, check_phones
 from .words import SpokenWord, raw_words, spoken_words
 
@@ -35,6 +36,7 @@ class Chunk(Contract):
     phonemes: str
     speed: float
     pauses: list[Mark]
+    pitch: list[PitchSpan] = Field(default_factory=list, exclude_if=lambda cues: not cues)
 
 
 class Plan(Contract):
@@ -288,4 +290,6 @@ def compile_plan(script: str, mode: Mode, settings: Settings) -> Plan:
     extra = sum(p.ms for c in chunks for p in c.pauses) + (chunks[-1].sentence - 1) * settings.gap_ms
     if extra > 120_000:
         raise ValueError("The total requested silence exceeds two minutes. Shorten the script.")
-    return Plan(chunks=chunks, warnings=warnings, words=words)
+    plan = Plan(chunks=chunks, warnings=warnings, words=words)
+    resolve_pitch(plan, mode, settings.pitch)
+    return plan

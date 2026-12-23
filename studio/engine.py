@@ -1,4 +1,4 @@
-"""One CPU inference per phrase, conditioned on one blended style vector."""
+"""CPU speech conditioned on a blended voice and optional local F0 edits."""
 
 import hashlib
 import json
@@ -11,7 +11,8 @@ import numpy as np
 from . import VERSION
 from .alignment import alignment_bytes
 from .catalog import CONFIG, MODEL, MODEL_SHA256, NETWORK, REVISIONS, asset, digest, voice_file
-from .dsp import MAX_SAMPLES, TICK, Cue, arrange, finish, source_samples, trim
+from .dsp import MAX_SAMPLES, TICK, Cue, arrange, finish, mix, source_samples, trim, wav_bytes
+from .pitch import VOICED_HZ, curve, frame_edges
 from .plan import Chunk, Plan
 from .schema import SYMBOLS, Settings
 
@@ -73,6 +74,27 @@ class Kokoro:
         graph.graph.output.append(
             onnx.helper.make_tensor_value_info(self.duration, onnx.TensorProto.INT64, [None])
         )
+        # Expose the predictor and feed the same edited F0 into both decoder
+        # branches. The model file and its weights stay untouched.
+        self.pitch = "/encoder/F0_proj/Conv_output_0"
+        nodes = graph.graph.node
+        producer = next((i for i, n in enumerate(nodes) if self.pitch in n.output), None)
+        if producer is None:
+            raise RuntimeError("Missing pitch predictor in Kokoro v1.")
+        for node in nodes:
+            for i, name in enumerate(node.input):
+                if name == self.pitch:
+                    node.input[i] = "studio_pitch"
+        nodes.insert(
+            producer + 1,
+            onnx.helper.make_node("Mul", [self.pitch, "pitch_scale"], ["studio_pitch"]),
+        )
+        for name, collection in (("pitch_scale", graph.graph.input), (self.pitch, graph.graph.output)):
+            collection.append(
+                onnx.helper.make_tensor_value_info(name, onnx.TensorProto.FLOAT, [1, 1, None])
+            )
+        self.predict_options = ort.RunOptions()
+        self.predict_options.only_execute_path_to_fetches = True
         options = ort.SessionOptions()
         options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         options.intra_op_num_threads = 2
@@ -84,22 +106,63 @@ class Kokoro:
             graph.SerializeToString(), sess_options=options, providers=["CPUExecutionProvider"]
         )
 
-    def infer(self, chunk: Chunk, style: np.ndarray):
+    def _inputs(self, chunk: Chunk, style: np.ndarray):
         ids = [0, *(self.vocab[c] for c in chunk.phonemes), 0]
         if not 3 <= len(ids) <= 512:
             raise ValueError("A Kokoro pass requires 1–510 phoneme symbols.")
-        audio, ticks = self.session.run(
-            ["waveform", self.duration],
-            {
-                "input_ids": np.array([ids], np.int64),
-                "style": style,
-                "speed": np.array([chunk.speed], np.float32),
-            },
-        )
+        return {
+            "input_ids": np.array([ids], np.int64),
+            "style": style,
+            "speed": np.array([chunk.speed], np.float32),
+            "pitch_scale": np.ones((1, 1, 1), np.float32),
+        }
+
+    def predict(self, inputs):
+        pitch, ticks = self.session.run([self.pitch, self.duration], inputs, self.predict_options)
+        if (
+            not np.isfinite(pitch).all()
+            or pitch.size != 2 * ticks.sum()
+            or ticks.size != inputs["input_ids"].size
+        ):
+            raise RuntimeError("Kokoro returned invalid pitch or timing data.")
+        return pitch.ravel(), frame_edges(ticks.ravel())
+
+    def trace(self, chunk: Chunk, style: np.ndarray):
+        pitch, edges = self.predict(self._inputs(chunk, style))
+        edited = pitch * curve(pitch, edges, chunk.pitch)
+        edits = []
+        for span in chunk.pitch:
+            a, b = edges[span.start], edges[span.end]
+            voiced = np.flatnonzero(pitch[a:b] >= VOICED_HZ) + a
+            summary = {"word": span.word, "occurrence": span.occurrence}
+            if len(voiced) < 2:
+                summary["note"] = "Too few voiced frames. Target a vowel or the whole word."
+            else:
+                indices = voiced[
+                    np.linspace(0, len(voiced) - 1, min(5, len(voiced))).round().astype(int)
+                ]
+                summary["natural_hz"] = pitch[indices].round().astype(int).tolist()
+                summary["edited_hz"] = edited[indices].round().astype(int).tolist()
+            edits.append(summary)
+        return {
+            "edits": edits,
+            "frame_ms": 12.5,
+            "voiced_hz": VOICED_HZ,
+            "edges": edges.tolist(),
+            "natural_hz": np.round(pitch.astype(float), 2).tolist(),
+            "edited_hz": np.round(edited.astype(float), 2).tolist(),
+        }
+
+    def infer(self, chunk: Chunk, style: np.ndarray):
+        inputs = self._inputs(chunk, style)
+        if chunk.pitch:
+            pitch, edges = self.predict(inputs)
+            inputs["pitch_scale"] = curve(pitch, edges, chunk.pitch).reshape(1, 1, -1)
+        audio, ticks = self.session.run(["waveform", self.duration], inputs)
         audio, ticks = audio.ravel(), ticks.ravel()
         if (
             not np.isfinite(audio).all()
-            or len(ticks) != len(ids)
+            or len(ticks) != inputs["input_ids"].size
             or min(ticks) < 1
             or abs(len(audio) - int(ticks.sum()) * TICK) > TICK
         ):
@@ -113,16 +176,20 @@ class Engine:
     def __init__(self):
         self.model: Kokoro | None = None
 
-    def render(self, plan: Plan, settings: Settings, notify: Notify) -> tuple[dict[str, bytes], dict]:
+    def pitch_trace(self, chunk: Chunk, settings: Settings):
+        if self.model is None:
+            self.model = Kokoro()
+        style = blend_style(settings.ratios, settings.style_row or len(chunk.phonemes))
+        return self.model.trace(chunk, style)
+
+    def _speech(self, plan: Plan, settings: Settings, notify: Notify):
         notify("loading", 0.04, "Loading Kokoro-82M")
         if self.model is None:
             self.model = Kokoro()
         ratios = settings.ratios
-        voice_hashes = {}
         for i, name in enumerate(ratios):
             notify("loading", 0.08 + 0.06 * i / len(ratios), f"Loading {name}")
             style_bank(name)
-            voice_hashes[name] = digest(asset(MODEL, voice_file(name)))
         parts = []
         clocks = []
         cues = []
@@ -160,7 +227,18 @@ class Engine:
         notify("finishing", 0.91, "Applying finishing controls")
         source = np.concatenate(parts, dtype=np.float64)
         arranged, checksum = arrange(source, cues, passes, settings)
-        del source, parts
+        return arranged, checksum, passes, clocks
+
+    def audition(self, plan: Plan, settings: Settings) -> bytes:
+        """Use the live mix, skipping the take's stems, peaks, alignment and recipe."""
+        arranged, *_ = self._speech(plan, settings, lambda *_: None)
+        pcm, *_ = mix(arranged, settings)
+        return wav_bytes(pcm, settings.output_hz)
+
+    def render(self, plan: Plan, settings: Settings, notify: Notify) -> tuple[dict[str, bytes], dict]:
+        arranged, checksum, passes, clocks = self._speech(plan, settings, notify)
+        ratios = settings.ratios
+        voice_hashes = {name: digest(asset(MODEL, voice_file(name))) for name in ratios}
         files, stats = finish(arranged, settings)
         files["alignment.json"] = alignment_bytes(plan, clocks, passes, len(arranged), settings)
         return files, {

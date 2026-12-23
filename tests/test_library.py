@@ -10,7 +10,7 @@ from studio.jobs import QueueFull
 from studio.library import Conflict, Library
 from studio.mcp import artifacts
 from studio.plan import compile_plan
-from studio.schema import SaveVoice, Settings, SpeechRequest
+from studio.schema import AuditionRequest, SaveVoice, Settings, SpeechRequest
 
 
 def wait_for(jobs, uid):
@@ -172,3 +172,20 @@ def test_queue_limits_running_cancel_pending_cancel_and_expiry(monkeypatch, jobs
     with pytest.raises(FileNotFoundError):
         jobs.status(next_id)
     assert jobs.library.take(next_id)["id"] == next_id
+
+
+def test_auditions_share_one_worker_and_can_be_abandoned_while_waiting(jobs, engine, library):
+    engine.gate.clear()
+    first = jobs.start(SpeechRequest(text="hˈI", mode="phonemes"), "studio")["jobId"]
+    assert engine.entered.wait(5)
+    request = AuditionRequest(text="ˈɛ", settings=Settings())
+    skipped = jobs.audition(request)
+    clip = jobs.audition(request)
+    assert skipped.cancel() and not clip.running()
+    assert [j["jobId"] for j in jobs.snapshot()] == [first]
+    assert list(jobs.items) == [first]
+    engine.gate.set()
+    assert clip.result(timeout=5).startswith(b"RIFF")
+    assert skipped.cancelled()
+    assert [item["id"] for item in library.recent()] == [first]
+    assert not jobs.snapshot()

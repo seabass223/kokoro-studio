@@ -13,6 +13,29 @@ Turn a script into a WAV file and a phoneme timeline for lip sync. Kokoro Studio
 
 Press **Ctrl+S** to save a blend. Use `reader` for the latest revision or `reader@1` to keep the original delivery. **Library** lets you search takes by project, title, voice or text and load one back into the editor.
 
+## Write and hear phonemes
+
+1. Select a word in **Text** and choose **Pronounce**. **From spelling** fills in the default reading for the current language. For a whole script, open **Preview phonemes**, choose **Edit as phonemes**, then open **Sound keyboard**.
+2. Find a sound by its spelling or example word. Try `sh` or `ship`. The colored letters show which part of the word matches the symbol. The speaker plays the example in your current voice. Choose the symbol to insert it at the cursor or replace the highlighted characters.
+3. For example, enter `ʃˈɪp` for “ship”. Highlight `ʃ` and choose **Play selection**. Replace it with `ʧ` and listen to the whole word to hear “chip”. **Alt+Enter** plays the selection in the editor, or the current phoneme line when nothing is selected.
+4. Choose **Apply pronunciation** to update the voice's dictionary or **Done** to keep the edited phoneme script. **Cancel** discards edits in the dialog.
+
+You can also highlight plain text in the script or select sounds in **Preview phonemes**. An isolated consonant can be very short. Use its speaker button to hear it in a word. Select a stress or tone mark by itself to hear an example of its effect. The [Misaki English sound guide](https://github.com/hexgrad/misaki/blob/main/EN_PHONES.md) gives more examples of Kokoro's notation.
+
+Listening runs Kokoro locally in memory using the live blend, speed and mix. It leaves the selected take and library unchanged. Previews skip lead and tail silence and saved word pauses. Inline pauses in the excerpt are kept. Select up to 510 symbols across eight lines with up to ten seconds of requested silence. **Generate** still renders and saves a take.
+
+## Shape a question or an emotion
+
+![Reader's pitch editor with Question applied to moon. The dashed natural pitch falls as the purple target rises.](docs/pitch.png)
+
+1. In Reader, highlight **moon** in “Can you find the moon?” and choose **Pitch** under the script. In raw mode, use `kæn ju fˈInd ðə mˈun?` and select `mˈun`. You can also pick a word or a few sounds in **Preview phonemes**.
+2. Choose **Question**. The dashed curve shows the model's natural pitch. The purple points set a target in semitones relative to the starting pitch. Drag a point vertically or use the arrow keys in 0.1-semitone steps. Hold Shift for whole semitones.
+3. Compare **Play original** and **Play edit**. These use the full model pass and its sentence speed, pronunciation and pauses. **Alt+Enter** plays the edit. Lower **Strength** for a subtler effect. Listening creates no take or file.
+4. Choose **Apply pitch**. Studio [underlines the edited word or phonemes in Script](docs/script-pitch.png) and places the cursor there. **Play line** follows the cursor. The play button beside **moon** always replays its edited line, even if you move the cursor. Click the curve to adjust it.
+5. **Reset word** restores one word. **Reset all** removes all the curves once applied. **Generate** saves the take with its exact curves. Saving a voice also saves the word cues.
+
+Choose the vowel button to bend just the “oo”, or Shift-click a second sound to extend the selection. Each occurrence gets one curve. A green dot marks edited words. Pitch affects voiced sounds. A hiss, a pause or a very short sound may have too few pitched frames to change. For an agent workflow, see [Direct a performance over MCP](docs/MCP.md#direct-a-performance).
+
 ## Install on Windows
 
 **The bundled installer requires a specific storage setup.** It expects Windows 11, PowerShell 7, 64-bit Python 3.12, uv, Node.js 24, the .NET Framework C# compiler and Edge or Chrome. It also requires an external `devstore` command, which is not bundled here. The installer checks that `HF_HOME`, `UV_CACHE_DIR` and `npm_config_cache` use drive A and that an existing `.venv` is a directory junction to that drive. The model downloader also checks the cache drive.
@@ -49,6 +72,7 @@ Poll `job_status` with the returned `jobId`, then call `job_result` when the job
 | --- | --- |
 | Voice blend | Relative weights are normalized over positive entries. Any number of the 54 distinct presets can contribute. The numbers in the right column are the effective percentages. |
 | All lines | Changes the Kokoro speech speed from 50% to 200% and clears sentence overrides. Edit a numbered row for a separate speed. |
+| Pitch | Shapes a word or a range of sounds before audio synthesis. The six presets are Question, Fall, Emphasis, Soften, Excited and Uncertain. |
 | Line gap and pauses | Gap adds silence between sentences. A word cue targets one occurrence, counted from 1 in the whole script. A missing word produces a note. Inline `wait[180ms]` overrides a saved pause at the same boundary. Punctuation can already supply a natural pause. |
 | Pronunciation | A dictionary applies to matching words and phrases. Longer phrases take priority. Inline `[go](/ɡˈO/)` or `[to](/tə/)` wins over the dictionary. Case and curly apostrophes are normalized. |
 | Phonemes | Use Kokoro v1 symbols directly, one sentence per line. `ˈ` marks primary stress and `ˌ` marks secondary stress. `I` represents the vowel in “my”, `O` the vowel in American “go” and `ɡ` the hard g. **Edit as phonemes** transfers the preview with the original sentence breaks and pause timings. |
@@ -62,7 +86,7 @@ Drag a dial vertically, hold Shift for finer motion, double-click to reset, use 
 
 ## Reproducibility and storage
 
-Each base preset contains 510 rows of 256 float32 values. For each pass the engine selects the row corresponding to the phoneme count or a fixed 1-based row. It combines those vectors in descending weight order with a stable ID tie-break, then calls the quantized ONNX CPU graph once. No preset audio is layered. The duration output is exposed in memory. The cached graph remains untouched.
+Each base preset contains 510 rows of 256 float32 values. For each pass the engine selects the row corresponding to the phoneme count or a fixed 1-based row. It combines those vectors in descending weight order with a stable ID tie-break. An unedited pass runs the quantized ONNX CPU graph once. A pitch edit first reads the predicted fundamental frequency (F0) and token durations, then scales voiced frames before decoding the audio. The changes are made in memory. The cached model stays untouched.
 
 The native audio is 24 kHz. WAV output is 16-bit PCM at 24 or 48 kHz. The script limit is 6,000 characters and 256 passes. The compiler splits long lines at word boundaries under the 510-symbol model limit. The service limits requested cue and line-gap silence to two minutes and native speech plus line gaps to ten minutes.
 

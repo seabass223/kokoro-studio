@@ -10,6 +10,8 @@ import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { exerciseHost } from './host.mjs'
+import { exerciseAudition } from './audition.mjs'
+import { exercisePitch } from './pitch.mjs'
 
 async function start() {
   const local = resolve(process.platform === 'win32' ? '../.venv/Scripts/python.exe' : '../.venv/bin/python')
@@ -145,6 +147,17 @@ async function desktop(browser, url, errors) {
     assert.equal(await page.locator('.transport audio').evaluate((el) => el.paused), true)
     await button('Mix').click()
     await button('Play').click()
+    await button('Pause').waitFor()
+    await select('stars')
+    const preview = page.waitForResponse((r) => r.url().endsWith('/api/audition'))
+    await button('Play selection').click()
+    assert((await preview).ok())
+    await button('Play selection').waitFor()
+    const transport = page.locator('.transport audio')
+    assert.equal(await transport.evaluate((el) => el.paused), true)
+    assert.equal(await transport.getAttribute('src'), '/api/takes/' + one.id + '/audio.wav')
+    assert.equal((await take()).length, 1)
+    await button('Play').click()
     await button('Pause').click()
     await label('Playback position').press('ArrowRight')
     assert(Number(await label('Playback position').inputValue()) > 0)
@@ -272,6 +285,8 @@ try {
     channel: process.env.BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
   })
   try {
+    await exercisePitch(browser, server.url, errors)
+    await exerciseAudition(browser, server.url, errors)
     await desktop(browser, server.url, errors)
     await exerciseHost(browser, server.url, errors)
     assert.deepEqual(errors, [])

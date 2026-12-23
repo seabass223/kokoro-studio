@@ -10,6 +10,7 @@ from studio.engine import Engine
 from studio.plan import compile_plan
 from studio.schema import SpeechRequest
 
+
 @pytest.mark.skipif(
     not model_ready()
     or not all(cached(MODEL, voice_file(v)) for v in ("af_heart", "af_sarah", "af_bella")),
@@ -31,6 +32,8 @@ def test_demo_full_render_and_replay(library):
     assert len(result["source_sha256"]) == 64
     assert result["audio"]["channels"] == 2
     raw = compile_plan(plan.phoneme_script(), "phonemes", resolved.settings)
+    # The preview path must produce the identical mix for identical inputs.
+    assert engine.audition(raw, resolved.settings) == audio["audio.wav"]
     raw_audio, _ = engine.render(raw, resolved.settings, record)
     for name in ("audio.wav", "dry.wav"):
         assert raw_audio[name] == audio[name]

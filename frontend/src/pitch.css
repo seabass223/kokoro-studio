@@ -1,0 +1,557 @@
+/* Pitch is edited in the current voice, before room and varispeed. */
+.script-field {
+  container-type: inline-size;
+}
+.script-edits {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  overflow: auto hidden;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.script-edit {
+  display: flex;
+  max-width: 100%;
+  flex: none;
+  border: 1px solid #614b82;
+  background: #30253f;
+  border-radius: 7px;
+  color: var(--primary-light);
+  font-size: 12px;
+}
+.script-edit button {
+  min-height: 27px;
+  gap: 6px;
+}
+.script-edit:has([aria-current]) {
+  border-color: var(--primary);
+  background: #3d2c54;
+}
+.edit-curve {
+  padding: 0 9px;
+  min-width: 0;
+  border-radius: 6px 0 0 6px;
+}
+.edit-curve .curve-icon {
+  width: 21px;
+  height: 16px;
+  flex: none;
+}
+.edit-curve strong {
+  color: #f4edff;
+  font-weight: 600;
+  max-width: 14ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edit-curve span {
+  font-size: 11px;
+  color: var(--primary-light);
+}
+.script-edit .play-curve {
+  flex: none;
+  width: 31px;
+  border-left: 1px solid #614b82;
+  border-radius: 0 6px 6px 0;
+}
+.script-edit button:hover {
+  background: #ba92ff26;
+}
+.script-foot:has(.script-edits) {
+  min-height: 43px;
+  gap: 5px;
+}
+.script-foot:has(.script-edits) small {
+  flex: none;
+}
+@container (max-width: 488px) {
+  .script-foot:has(.script-edits) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-top: 0;
+  }
+  .script-edits {
+    order: -1;
+    width: 100%;
+    padding-block: 2px;
+  }
+}
+.script-foot .pitch-launch {
+  color: var(--primary-light);
+  font-size: 12px;
+  flex-shrink: 0;
+  gap: 5px;
+}
+.pitch-launch b {
+  background: #523b7b;
+  color: #eee4ff;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font: 11px var(--mono);
+}
+dialog.modal.wide:has(.pitch-editor) {
+  width: min(736px, 96vw);
+  max-height: 94dvh;
+}
+.pitch-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+}
+.pitch-editor > * {
+  min-width: 0;
+}
+.pitch-location,
+.pitch-words,
+.pitch-sounds,
+.pitch-meta,
+.pitch-actions,
+.pitch-strength,
+.pitch-detail,
+.pitch-unmatched {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pitch-location {
+  gap: 4px;
+}
+.pitch-location select {
+  flex: 1;
+  font-size: 13px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  border-radius: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pitch-location select:focus-visible {
+  border-color: var(--primary);
+}
+.pitch-reset-all {
+  margin-left: 7px;
+  font-size: 12px;
+}
+.pitch-words,
+.pitch-sounds {
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 86px;
+  overflow: auto;
+  padding: 2px;
+}
+.pitch-words {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.pitch-words button,
+.pitch-sounds button,
+.pitch-presets button {
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-weight: 500;
+  min-height: 31px;
+  padding: 3px 10px;
+}
+.pitch-words button {
+  font-size: 16px;
+  color: var(--text);
+  position: relative;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pitch-words .has-pitch:after {
+  content: '';
+  height: 4px;
+  width: 4px;
+  position: absolute;
+  bottom: 1px;
+  left: calc(50% - 2px);
+  background: var(--green);
+  border-radius: 50%;
+}
+.pitch-sounds {
+  margin-top: -4px;
+  max-height: 74px;
+}
+.pitch-sounds button {
+  font-size: 12px;
+  background: #2c2b33;
+  min-width: 35px;
+}
+.pitch-sounds .sound {
+  font: 15px var(--mono);
+  color: var(--text);
+}
+.pitch-words button:hover,
+.pitch-sounds button:hover,
+.pitch-presets button:hover:not(:disabled) {
+  background: #ffffff0b;
+  color: var(--text);
+}
+.pitch-editor button[aria-pressed='true'],
+.pitch-editor button[aria-pressed='true']:hover:not(:disabled) {
+  border-color: #8362b9;
+  background: #42335e;
+  color: #e1ceff;
+}
+.pitch-meta {
+  color: var(--muted);
+  font-size: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pitch-meta b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 580;
+}
+.pitch-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+.pitch-legend:before {
+  content: '';
+  width: 17px;
+  border-bottom: 2px solid var(--primary);
+}
+.pitch-legend.original {
+  margin-left: auto;
+}
+.pitch-legend.original:before {
+  border-bottom: 2px dashed #aaa6b9;
+}
+.pitch-legend.blended:before {
+  border-color: var(--green);
+}
+.pitch-graph,
+.pitch-message {
+  background: var(--inset);
+  border: 1px solid #3b3947;
+  border-radius: 10px;
+  height: clamp(166px, 24vh, 224px);
+}
+.pitch-graph {
+  padding: 24px 29px 35px 49px;
+  background: linear-gradient(180deg, #1a1822, #141419);
+}
+.pitch-message {
+  color: var(--muted);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.pitch-plot {
+  position: relative;
+  height: 100%;
+}
+.pitch-plot > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.pitch-plot path,
+.pitch-plot line {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pitch-plot line {
+  stroke: #ffffff0e;
+}
+.pitch-plot .target-path {
+  stroke: var(--primary);
+  stroke-width: 2.6px;
+}
+.pitch-plot .original-path {
+  stroke: #a19cae;
+  stroke-width: 1.7px;
+  stroke-dasharray: 4 4;
+}
+.pitch-plot .blend-path {
+  stroke: var(--green);
+  stroke-width: 1.9px;
+}
+.pitch-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid #ffffff10;
+}
+.pitch-tick.zero {
+  border-color: #ffffff32;
+}
+.pitch-tick span,
+.pitch-start,
+.pitch-end {
+  position: absolute;
+  color: var(--subtle);
+  font: 11px var(--mono);
+  user-select: none;
+}
+.pitch-tick span {
+  transform: translateY(-54%);
+  right: calc(100% + 17px);
+  white-space: nowrap;
+}
+.pitch-start,
+.pitch-end {
+  bottom: -27px;
+  font: 11px Inter;
+}
+.pitch-start {
+  left: -10px;
+}
+.pitch-end {
+  right: -8px;
+}
+.pitch-point {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  border-radius: 50%;
+}
+.pitch-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  background: #302044;
+  box-shadow: 0 1px 4px #000a;
+}
+.pitch-point:hover .pitch-dot,
+.pitch-point:focus-visible .pitch-dot,
+.pitch-point:active .pitch-dot {
+  background: #e9ddff;
+  box-shadow: 0 0 0 5px #bd9bff2e;
+}
+.pitch-tip {
+  display: none;
+  position: absolute;
+  bottom: 32px;
+  padding: 2px 6px;
+  color: #251834;
+  background: #deceff;
+  font: 600 11px var(--mono);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.pitch-tip.down {
+  bottom: auto;
+  top: 32px;
+}
+.pitch-point:hover .pitch-tip,
+.pitch-tip.active {
+  display: block;
+}
+.pitch-presets {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.pitch-presets button {
+  background: #292830;
+  border: 1px solid var(--line);
+  padding: 7px 1px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: #d6d2df;
+}
+.curve-icon {
+  width: 33px;
+  height: 20px;
+  color: var(--primary);
+}
+.pitch-detail,
+.pitch-help {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pitch-detail {
+  justify-content: space-between;
+  min-height: 30px;
+  margin-top: -4px;
+}
+.pitch-detail .quiet {
+  font-size: 12px;
+}
+.pitch-strength {
+  gap: 15px;
+}
+.pitch-strength output {
+  font: 12px var(--mono);
+  width: 46px;
+  text-align: right;
+}
+.pitch-strength .fader {
+  flex: 1;
+}
+.pitch-strength .fader:disabled {
+  opacity: 0.35;
+}
+.pitch-unmatched {
+  font-size: 12px;
+  color: #fbc989;
+  flex-wrap: wrap;
+}
+.pitch-unmatched button {
+  border: 1px solid #715937;
+  padding: 4px 8px;
+  border-radius: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pitch-actions {
+  margin-top: 4px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.pitch-actions .primary {
+  margin-left: auto;
+}
+.pitch-help {
+  font-size: 11px;
+}
+.pitch-help kbd {
+  font-size: 11px;
+}
+@media (max-height: 780px) {
+  dialog.modal:has(.pitch-editor) {
+    padding-block: 16px;
+  }
+  .modal:has(.pitch-editor) .panel-head {
+    margin-bottom: 8px;
+  }
+  .pitch-editor {
+    gap: 9px;
+  }
+  .pitch-graph,
+  .pitch-message {
+    height: 163px;
+  }
+  .pitch-actions {
+    padding-top: 10px;
+  }
+}
+@media (max-width: 620px) {
+  .pitch-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pitch-presets button {
+    flex-direction: row;
+    gap: 5px;
+    padding: 5px 2px;
+    font-size: 11px;
+  }
+  .pitch-presets .curve-icon {
+    width: 22px;
+  }
+  .pitch-meta {
+    gap: 6px;
+  }
+  .pitch-meta > span:not(.pitch-legend) {
+    font-size: 10px;
+  }
+  .pitch-legend {
+    font-size: 10px;
+  }
+  .pitch-legend:before {
+    width: 12px;
+  }
+  .pitch-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pitch-actions .basic,
+  .pitch-actions .primary {
+    font-size: 12px;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .pitch-actions .basic {
+    flex: 1;
+  }
+  .pitch-actions .primary {
+    flex: 1;
+  }
+  .pitch-reset-all {
+    margin-left: 0;
+    padding-inline: 3px;
+  }
+  .pitch-words button {
+    font-size: 14px;
+    padding-inline: 6px;
+  }
+  .pitch-editor {
+    gap: 9px;
+  }
+}
+@media (max-width: 460px) {
+  .pitch-actions .primary {
+    flex-basis: 100%;
+  }
+  .pitch-meta > span:not(.pitch-legend) {
+    display: none;
+  }
+  .pitch-graph {
+    padding-inline: 38px 21px;
+  }
+  .pitch-tick span {
+    right: calc(100% + 12px);
+  }
+  .pitch-detail {
+    font-size: 11px;
+  }
+  .pitch-presets .curve-icon {
+    width: 19px;
+  }
+  .script-foot:has(.pitch-launch b) .audition {
+    padding-inline: 1px;
+    gap: 4px;
+  }
+}
+@media (max-width: 360px) {
+  .pitch-presets .curve-icon,
+  .pitch-launch .lucide {
+    display: none;
+  }
+  .pitch-reset-all {
+    font-size: 11px;
+  }
+  .pitch-words button {
+    font-size: 13px;
+  }
+  .script-foot:has(.audition) small {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .pitch-actions {
+    position: sticky;
+    bottom: -16px;
+    background: var(--panel);
+    margin-bottom: -6px;
+    padding-block: 9px;
+    z-index: 2;
+  }
+}

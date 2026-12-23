@@ -489,17 +489,6 @@ dialog::backdrop {
   margin-top: 6px;
   flex-wrap: wrap;
 }
-.symbol-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(33px, 1fr));
-  gap: 5px;
-}
-.symbol-grid .basic {
-  height: 33px;
-  padding: 0;
-  color: #e1d1ff;
-  font-size: 17px;
-}
 .option-row {
   display: flex;
   align-items: center;
@@ -608,4 +597,42 @@ dialog::backdrop {
   background: #ffffff0a;
   color: var(--primary-light);
   margin: 0;
+}
+
+.pass-heading, .sound-groups, .sound-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pass-heading {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pass p {
+  font-size: 16px;
+  font-weight: 550;
+}
+.sound-group {
+  min-width: 0;
+}
+.sound-group .sound-word, .sound-group .sound-pause {
+  display: grid;
+  gap: 5px;
+  min-width: 60px;
+  max-width: 100%;
+  padding: 8px 11px;
+  text-align: center;
+  border-radius: 6px;
+  background: var(--inset);
+  overflow-wrap: anywhere;
+}
+.sound-group strong {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--primary-light);
+}
+.sound-group .sound-pause, .sound-pause strong {
+  color: var(--green);
+  background: #1d3533;
 }

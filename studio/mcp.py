@@ -18,7 +18,8 @@ from . import ROOT, VERSION
 from .catalog import LANGUAGES, inventory
 from .jobs import POLL_MS, PROFILE, PROFILE_VERSION, TOOLS, TTL_MS, Jobs, QueueFull
 from .library import FILES, PREFIX
-from .schema import Mode, SaveVoice, Settings, SpeechRequest
+from .pitch import PRESETS
+from .schema import AuditionRequest, Mode, SaveVoice, Settings, SpeechRequest
 
 UI_URI = "ui://kokoro/speech.html"
 UI_FILE = ROOT / "frontend" / "dist-micro" / "micro.html"
@@ -32,12 +33,60 @@ ARGUMENTS = {
     **JOB_ARGS,
     "generate_speech": set(SpeechRequest.model_fields),
     "preview_speech": {"voice_id", "text", "settings", "mode"},
+    "audition_phonemes": set(AuditionRequest.model_fields),
+    "pitch_guide": {"voice_id", "text", "settings", "mode", "pass_index"},
+    "audition_speech": {"voice_id", "text", "settings", "mode", "pass_index"},
     "save_voice": set(SaveVoice.model_fields),
     "list_voices": set(),
     "get_voice": {"voice_id"},
     "list_takes": {"query", "limit", "offset"},
     "get_take": {"take_id"},
 }
+
+PassIndex = Annotated[int, Field(ge=1, le=256, description="1-based chunk number from preview_speech.")]
+PITCH_HELP = (
+    "Shape delivery with settings.pitch. Choose the intended feeling from context. "
+    "Use a single meaningful word first, then listen before adding more. "
+    "A gentle question can show curiosity, while a fall can signal certainty. "
+    "A small emphasis can sound warm or insistent depending on the line. "
+    "For skepticism try uncertain. For empathy try soften with a slightly slower sentence. "
+    "For delight try excited on one key word. Avoid applying a preset to every word. "
+    "Pitch alone cannot guarantee an emotion. "
+    "Use preview_speech for word labels and sounds. Match text ignoring case or raw phonemes exactly. "
+    "occurrence counts from 1 across the script. Use one cue per occurrence. "
+    "For a vowel, set phone_start to the 1-based sound number. Optional phone_end is inclusive. "
+    "Stress and length marks stay with their sound. Unvoiced sounds have no pitch to bend. "
+    "Choose preset OR 2–9 evenly spaced points from -6 to +6 semitones relative to the starting pitch. "
+    "strength blends the natural contour (0) with the target (1). Try 0.4–0.7 for subtle delivery. "
+    "Examples include an intent label for reference. Omit that label when calling tools. "
+    "Listen with audition_speech, then send the same settings to generate_speech. "
+    "A pitch list replaces inherited cues. Pass [] for the original intonation."
+)
+PITCH_EXAMPLES = [
+    {
+        "intent": "curious",
+        "text": "Can you find the moon?",
+        "settings": {"pitch": [{"word": "moon", "preset": "question"}]},
+    },
+    {
+        "intent": "reassuring",
+        "text": "You are safe.",
+        "settings": {"pitch": [{"word": "safe", "preset": "soften", "strength": 0.5}], "speed": 0.95},
+    },
+    {
+        "intent": "surprised",
+        "text": "Really? Really?",
+        "settings": {
+            "pitch": [{"word": "Really", "occurrence": 2, "preset": "excited", "strength": 0.8}]
+        },
+    },
+    {
+        "intent": "tentative",
+        "mode": "phonemes",
+        "text": "kæn ju fˈInd ðə mˈun?",
+        "settings": {"pitch": [{"word": "mˈun", "points": [0, -1, -2, 1, 4]}]},
+    },
+]
 
 
 def answer(text: str, data: dict) -> CallToolResult:
@@ -149,6 +198,8 @@ def build(jobs: Jobs, base_url: str):
             'Example settings: {"blend":{"af_heart":60,"af_sarah":25,"af_bella":15},'
             '"sentence_speeds":[0.95,1.05],"varispeed":0.98}. '
             "Use [word](/wˈɜɹd/) or [180ms] in text. Raw mode uses one phoneme line per pass. "
+            'For emotion or sentiment, try settings.pitch=[{"word":"moon","preset":"question"}]. '
+            "Call pitch_guide for expressive choices and audition_speech to compare before saving. "
             "To repeat a take exactly, give replay_take_id alone. With MCP Apps, omit text to open a "
             "form. Otherwise poll job_status, then call job_result. Read alignment.json for words "
             "and phonemes timed in seconds from the start of audio.wav. The recipe includes both "
@@ -302,6 +353,8 @@ def build(jobs: Jobs, base_url: str):
         version=VERSION,
         instructions=(
             "Local Kokoro-82M. Use list_voices, get_voice, save_voice and preview_speech. "
+            "For emotion, sentiment and word-level intonation, call pitch_guide, then try settings.pitch "
+            "with audition_speech in memory before saving. "
             "generate_speech accepts a voice_id and optional settings. Follow the handle "
             "with job_status and job_result. Read the alignment.json resource for per-phoneme "
             "lip sync in seconds from the start of audio.wav. Audio never plays automatically."
@@ -329,13 +382,19 @@ def build(jobs: Jobs, base_url: str):
         """List saved voices, base presets, languages, cache status and phoneme alignment support."""
         saved = [{k: v[k] for k in ("voice_id", "name", "version", "mode")} for v in library.voices()]
         bases = await anyio.to_thread.run_sync(inventory)
-        data = {"voices": saved, "base_voices": bases, "languages": LANGUAGES, "alignment": True}
+        data = {
+            "voices": saved,
+            "base_voices": bases,
+            "languages": LANGUAGES,
+            "alignment": True,
+            "pitch": True,
+        }
         return answer(
             "Saved: "
             + ", ".join(f"{v['voice_id']}@{v['version']}" for v in saved)
             + "\nBase presets: "
             + ", ".join(v["id"] for v in bases)
-            + "\nNew takes include alignment.json for lip sync.",
+            + "\nNew takes include alignment.json for lip sync. Use pitch_guide for expressive delivery.",
             data,
         )
 
@@ -389,13 +448,100 @@ def build(jobs: Jobs, base_url: str):
         settings: Settings | None = None,
         mode: Mode | None = None,
     ) -> CallToolResult:
-        """Check a script, normalized blend, pronunciation, speed and pause placement without rendering."""
+        """Check a script, pronunciation, speed, pauses and pitch cues. pitch_targets lists word labels, occurrences, sounds and 1-based passes. No model run."""
         try:
             body = SpeechRequest(text=text, voice_id=voice_id, settings=settings, mode=mode)
             value = await anyio.to_thread.run_sync(jobs.preview, body)
-            return answer(json.dumps(value["plan"], ensure_ascii=False), value)
+            summary = {**value["plan"], "pitch_targets": value["pitch_targets"]}
+            if value["phoneme_pitch"]:
+                summary["phoneme_pitch"] = value["phoneme_pitch"]
+            return answer(json.dumps(summary, ensure_ascii=False), value)
         except (FileNotFoundError, ValueError) as exc:
             return error("invalid_input", readable(exc))
+
+    def excerpt(text, voice_id, settings, mode, pass_index):
+        req, _, _ = library.resolve(
+            SpeechRequest(text=text, voice_id=voice_id, settings=settings, mode=mode)
+        )
+        return AuditionRequest(
+            text=req.text, mode=req.mode, settings=req.settings, pass_index=pass_index
+        )
+
+    async def in_memory(body, *, trace=False):
+        clip = jobs.audition(body, trace=trace)
+        try:
+            return await anyio.to_thread.run_sync(clip.result, abandon_on_cancel=True)
+        finally:
+            clip.cancel()
+
+    @server.tool(meta={"ui": VISIBLE})
+    async def pitch_guide(
+        text: str | None = None,
+        voice_id: str | None = None,
+        settings: Settings | None = None,
+        mode: Mode | None = None,
+        pass_index: PassIndex = 1,
+    ) -> CallToolResult:
+        """Get direction for emotion, sentiment and intonation with presets and examples. With text, inspect one pass's natural and edited F0 in Hz before effects, without saving audio."""
+        data = {"guidance": PITCH_HELP, "presets": PRESETS, "examples": PITCH_EXAMPLES}
+        summary = json.dumps(data, ensure_ascii=False)
+        if text is not None:
+            try:
+                body = excerpt(text, voice_id, settings, mode, pass_index)
+                trace = await in_memory(body, trace=True)
+                data["trace"] = trace
+                summary += "\n" + json.dumps(
+                    {
+                        "targets": trace["targets"],
+                        "warnings": trace["warnings"],
+                        "edits": trace.get("edits", []),
+                        "pass_index": pass_index,
+                        "pass_count": trace["pass_count"],
+                        "trace": "See structuredContent.trace. edges maps symbol offsets to frames. Ignore values below voiced_hz.",
+                    },
+                    ensure_ascii=False,
+                )
+            except (ValueError, FileNotFoundError) as exc:
+                return error("invalid_input", readable(exc))
+            except (OSError, RuntimeError) as exc:
+                return error("unavailable", str(exc))
+        return answer(summary, data)
+
+    async def listen(body):
+        audio = await in_memory(body)
+        return CallToolResult(
+            content=[AudioContent(data=base64.b64encode(audio).decode(), mime_type="audio/wav")]
+        )
+
+    @server.tool(meta={"ui": VISIBLE})
+    async def audition_speech(
+        text: str,
+        voice_id: str | None = None,
+        settings: Settings | None = None,
+        mode: Mode | None = None,
+        pass_index: PassIndex = 1,
+    ) -> CallToolResult:
+        """Audition one pass (default first) as an inline WAV with the same voice and settings.pitch as generate_speech. No take, job or file. For a natural comparison set pitch to []."""
+        try:
+            return await listen(excerpt(text, voice_id, settings, mode, pass_index))
+        except (ValueError, FileNotFoundError) as exc:
+            return error("invalid_input", readable(exc))
+        except (OSError, RuntimeError) as exc:
+            return error("unavailable", str(exc))
+
+    @server.tool(meta={"ui": {"visibility": ["app"]}})
+    async def audition_phonemes(
+        text: str, settings: Settings, mode: Mode = "phonemes", pass_index: PassIndex | None = None
+    ) -> CallToolResult:
+        """Play a short selection in the Studio form without creating a job or saving a take."""
+        try:
+            return await listen(
+                AuditionRequest(text=text, mode=mode, settings=settings, pass_index=pass_index)
+            )
+        except ValueError as exc:
+            return error("invalid_input", readable(exc))
+        except (OSError, RuntimeError) as exc:
+            return error("unavailable", str(exc))
 
     @server.tool(meta={"ui": VISIBLE})
     def list_takes(

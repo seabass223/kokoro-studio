@@ -12,6 +12,9 @@ import {
   message,
   refId,
   voiceDraft,
+  type Audition,
+  type AnalyzePitch,
+  type PitchTrace,
   type Catalog,
   type Draft,
   type JobStatus,
@@ -64,6 +67,10 @@ function Form({ app, input, start }: { app: App; input: Missing; start: (value: 
   const [advanced, setAdvanced] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [problem, setProblem] = useState('')
+  const analyzePitch = useCallback<AnalyzePitch>(async (clip, signal) => {
+    const result = await app.callServerTool({ name: 'pitch_guide', arguments: clip }, { signal })
+    return output<{ trace: PitchTrace }>(result).trace
+  }, [app])
   useEffect(() => {
     let live = true
     const base = input.draft ?? {}
@@ -149,12 +156,19 @@ function Form({ app, input, start }: { app: App; input: Missing; start: (value: 
   if (!catalog || !draft) return <p role="status">{error || 'Loading your voices…'}</p>
   const patch = (p: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...p } : d))
   const edit = (s: Partial<Settings>) => patch({ settings: { ...draft.settings, ...s } })
-  const check = (s: Settings) =>
-    call(app, 'preview_speech', {
+  const audition: Audition = async (clip, signal) => {
+    const result = await app.callServerTool({ name: 'audition_phonemes', arguments: clip }, { signal })
+    if (result.isError) output(result)
+    const audio = result.content?.find((c) => c.type === 'audio')
+    if (!audio) throw new Error('Studio returned no preview audio.')
+    return Uint8Array.from(atob(audio.data), (c) => c.charCodeAt(0)).buffer
+  }
+  const check = (s: Settings, text?: string) =>
+    call<Preview>(app, 'preview_speech', {
       voice_id: draft.voice_id,
       settings: s,
       mode: draft.mode,
-      text: draft.text || 'Hello.',
+      text: text || draft.text.trim() || 'Hello.',
     })
   return (
     <div className="micro-form">
@@ -194,6 +208,8 @@ function Form({ app, input, start }: { app: App; input: Missing; start: (value: 
             preview={preview}
             problem={problem}
             check={check}
+            audition={audition}
+            analyzePitch={analyzePitch}
             compact
           />
           <Finish settings={draft.settings} edit={edit} />
@@ -290,7 +306,7 @@ function Micro() {
     isConnected,
     error: connectionError,
   } = useApp({
-    appInfo: { name: 'kokoro-speech', version: '1.1.0' },
+    appInfo: { name: 'kokoro-speech', version: '1.2.0' },
     capabilities: {},
     autoResize: true,
     onAppCreated(instance) {

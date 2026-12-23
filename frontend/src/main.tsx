@@ -350,7 +350,8 @@ function App() {
     JSON.stringify(draft.settings) !== JSON.stringify(voice?.settings) || draft.mode !== voice?.mode
   const imported = popup && typeof popup === 'object' && 'import' in popup ? popup.import : null
   const fromTake = popup && typeof popup === 'object' && 'fromTake' in popup ? popup.fromTake : null
-  const check = (s: Settings) => api.preview({ ...draft, settings: s, text: draft.text.trim() || 'Hello.' })
+  const check = (s: Settings, text?: string) =>
+    api.preview({ ...draft, settings: s, text: text || draft.text.trim() || 'Hello.' })
   return (
     <div className="shell">
       <header className="topbar">
@@ -440,6 +441,8 @@ function App() {
                   preview={preview}
                   problem={problem}
                   check={check}
+                  audition={api.audition}
+                  analyzePitch={api.analyzePitch}
                 />
               </div>
               <div className="rack right-rack">

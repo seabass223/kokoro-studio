@@ -62,6 +62,56 @@ class Pause(Contract):
     )
 
 
+PitchPreset = Literal["question", "fall", "emphasis", "soften", "excited", "uncertain"]
+Semitones = Annotated[float, Field(ge=-6, le=6)]
+
+
+class PitchCue(Contract):
+    """Shape a single word or a range of sounds in it. Choose a preset OR custom points."""
+
+    word: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=510)] = (
+        Field(
+            description="One label from preview_speech. Text ignores case. Raw phonemes match exactly, e.g. mˈun."
+        )
+    )
+    occurrence: int = Field(default=1, ge=1, le=6000, description="Match number in the script, from 1.")
+    phone_start: int | None = Field(
+        default=None,
+        ge=1,
+        le=510,
+        description="Optional first sound, 1-based. Stress marks do not count.",
+    )
+    phone_end: int | None = Field(
+        default=None, ge=1, le=510, description="Inclusive last sound. Omit to edit only phone_start."
+    )
+    preset: PitchPreset | None = Field(
+        default=None,
+        description="question lifts the end, fall resolves, emphasis peaks, soften eases down, excited lifts, uncertain dips then rises.",
+    )
+    points: list[Semitones] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=9,
+        description="Instead of preset, give evenly spaced semitone targets relative to the starting pitch, e.g. [0,0,1,3,5].",
+    )
+    strength: float = Field(
+        default=1.0,
+        ge=0,
+        le=1,
+        description="Blend with the natural pitch. Try 0.5 for subtle emotion, 1 for the full curve.",
+    )
+
+    @model_validator(mode="after")
+    def validate_curve(self) -> Self:
+        if (self.preset is None) == (self.points is None):
+            raise ValueError("Choose either a pitch preset or custom points.")
+        if self.phone_end is not None and (
+            self.phone_start is None or self.phone_end < self.phone_start
+        ):
+            raise ValueError("Set phone_start before or equal to phone_end.")
+        return self
+
+
 class Settings(Contract):
     """Omitted fields inherit from the selected voice. A supplied map or list replaces that field."""
 
@@ -98,6 +148,11 @@ class Settings(Contract):
         default_factory=list,
         max_length=256,
         description="Additional pauses in text mode. Unmatched cues are reported and skipped.",
+    )
+    pitch: list[PitchCue] = Field(
+        default_factory=list,
+        max_length=256,
+        description='Word-level intonation for emotion and sentiment. Example [{"word":"moon","preset":"question"}]. One cue per occurrence. Use pitch_guide for direction and [] to clear.',
     )
     gap_ms: int = Field(
         default=120, ge=0, le=10000, description="Additional silence between sentences."
@@ -251,6 +306,20 @@ class SaveVoice(VoiceIdentity):
         elif self.settings is None:
             raise ValueError("Give the complete settings or a from_take_id.")
         return self
+
+
+class AuditionRequest(Contract):
+    """A short excerpt with the editor's live settings. No saved voice or take lookup."""
+
+    text: Script
+    mode: Mode = "phonemes"
+    settings: Settings
+    pass_index: int | None = Field(
+        default=None,
+        ge=1,
+        le=256,
+        description="Optional 1-based pass in the full script, preserving word occurrences and sentence speed.",
+    )
 
 
 class SpeechRequest(Contract):

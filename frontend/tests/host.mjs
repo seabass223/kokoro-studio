@@ -26,6 +26,13 @@ export async function exerciseHost(browser, url, logs) {
     server: { host: '127.0.0.1', port: 0, proxy: { '/mcp': { target: url, changeOrigin: true } } },
   })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1030 } })
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.previewSeconds = this.buffer.duration
+      return start.apply(this, args)
+    }
+  })
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }))
   page.setDefaultTimeout(15000)
   page.on('console', (m) => {
@@ -43,9 +50,7 @@ export async function exerciseHost(browser, url, logs) {
     await select.fill('reader')
     await select.press('Enter')
     await frame.locator('input[value="reader@1"]').waitFor()
-    await script.fill(
-      "Look up at the stars. Can you find the moon?",
-    )
+    await script.fill('Look up at the stars. Can you find the moon?')
     await page.screenshot({ path: 'test-results/mcp-input.png' })
     await frame.getByRole('button', { name: 'Controls' }).click()
     assert.equal(await frame.getByLabel('Varispeed', { exact: true }).inputValue(), '98')
@@ -59,6 +64,43 @@ export async function exerciseHost(browser, url, logs) {
       'Overlapping controls',
     )
     await page.screenshot({ path: 'test-results/mcp-controls.png' })
+    await frame.getByRole('button', { name: 'Pronounce', exact: true }).click()
+    const modal = frame.locator('dialog[open]')
+    await modal.getByRole('button', { name: 'Consonants' }).click()
+    await modal.getByRole('button', { name: 'Insert ʃ · ship' }).click()
+    assert.equal(await frame.getByLabel('Kokoro phonemes').inputValue(), 'ʃ')
+    await modal.getByRole('button', { name: 'Play pronunciation' }).click()
+    await modal.getByRole('button', { name: 'Stop preview' }).waitFor()
+    await modal.getByRole('button', { name: 'Play pronunciation' }).waitFor()
+    assert(await modal.evaluate(() => window.previewSeconds > 0), await modal.innerText())
+    assert.equal(await page.locator('#delivered .ok').count(), 0)
+    await page.screenshot({ path: 'test-results/mcp-sound-keyboard.png' })
+    assert(await modal.evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+    await modal.getByRole('button', { name: 'Cancel' }).click()
+    await script.evaluate((el) => {
+      const start = el.value.lastIndexOf('moon')
+      el.focus()
+      el.setSelectionRange(start, start + 4)
+    })
+    await frame.getByRole('button', { name: 'Edit pitch' }).click()
+    await modal.getByRole('slider', { name: 'Pitch point 5' }).waitFor()
+    await modal.getByRole('button', { name: 'Question', exact: true }).click()
+    await modal.evaluate(() => {
+      window.previewSeconds = 0
+    })
+    await modal.getByRole('button', { name: 'Play edit' }).click()
+    await modal.getByRole('button', { name: 'Stop preview' }).waitFor()
+    await modal.getByRole('button', { name: 'Play edit' }).waitFor()
+    assert(await modal.evaluate(() => window.previewSeconds > 0), await modal.innerText())
+    assert.equal(await page.locator('#delivered .ok').count(), 0)
+    await page.screenshot({ path: 'test-results/mcp-pitch.png' })
+    await modal.getByRole('button', { name: 'Apply pitch' }).click()
+    await frame.locator('.script-marks mark').filter({ hasText: 'moon' }).waitFor()
+    const replay = frame.getByRole('button', { name: 'Play edit on moon in line 2' })
+    await replay.click()
+    await frame.getByRole('button', { name: 'Stop preview' }).waitFor()
+    await replay.waitFor()
+    assert.equal(await page.locator('#delivered .ok').count(), 0)
     await frame.getByRole('button', { name: 'Generate', exact: true }).click()
     await frame.getByText('Delivered', { exact: true }).waitFor({ timeout: 60000 })
     const checks = page.locator('#delivered .ok')
@@ -84,7 +126,7 @@ export async function exerciseHost(browser, url, logs) {
     // Start a second job via the invoker and remove the sandbox during rendering.
     await page
       .locator('#args')
-      .fill(JSON.stringify({ voice_id: 'af_heart', text: "The sun is rising. Is it ready yet?" }))
+      .fill(JSON.stringify({ voice_id: 'af_heart', text: 'The sun is rising. Is it ready yet?' }))
     await page.locator('#invoke').click()
     // The host logs tools/call before the frame has connected. Detach only after
     // it has received the job handle and started its own polling loop.

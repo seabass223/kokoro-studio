@@ -18,6 +18,7 @@
 /docs/*
 !/docs/MCP.md
 !/docs/reader.png
+!/docs/pitch.png
 /examples/*
 !/examples/reader.json
 !/examples/demo.json

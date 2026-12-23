@@ -6,11 +6,13 @@ import threading
 import time
 import uuid
 from collections import deque
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 
 from .library import Library, timestamp
-from .plan import Plan, compile_plan
-from .schema import Resolved, SpeechRequest
+from .pitch import PRESETS, phoneme_cues, targets
+from .plan import LIMIT, Plan, compile_plan
+from .schema import AuditionRequest, Resolved, SpeechRequest
 
 PROFILE = "dev.micro-ui/jobs"
 PROFILE_VERSION = "0.1.0"
@@ -26,6 +28,13 @@ class QueueFull(RuntimeError):
 
 class Cancelled(Exception):
     pass
+
+
+@dataclass
+class Audition:
+    request: AuditionRequest
+    trace: bool = False
+    result: Future[bytes | dict] = field(default_factory=Future)
 
 
 @dataclass
@@ -93,7 +102,7 @@ class Jobs:
         self.engine = engine
         self.lock = threading.Condition()
         self.items: dict[str, Job] = {}
-        self.pending: deque[Job] = deque()
+        self.pending: deque[Job | Audition] = deque()
         self.running: Job | None = None
         self.closed = False
         self.worker = threading.Thread(target=self._work, name="kokoro", daemon=True)
@@ -107,24 +116,40 @@ class Jobs:
     def preview(self, request: SpeechRequest) -> dict:
         params, plan, _ = self.library.resolve(request)
         plan = plan or compile_plan(params.text, params.mode, params.settings)
+        cues = params.settings.pitch
         return {
             "request": params.model_dump(),
             "plan": plan.model_dump(),
             "phoneme_script": plan.phoneme_script(),
+            "phoneme_pitch": [
+                c.model_dump() for c in (phoneme_cues(plan, cues) if params.mode == "text" else cues)
+            ],
             "ratios": params.settings.ratios,
+            "pitch_targets": [t.model_dump() for t in targets(plan, params.mode)],
+            "pitch_presets": PRESETS,
         }
 
-    def start(self, request: SpeechRequest, source: str) -> dict:
-        params, plan, expected = self.library.resolve(request)
-        job = Job(params, source, plan, expected, request.replay_take_id)
+    def _enqueue(self, item: Job | Audition):
         with self.lock:
             self._expire()
             if self.closed or len(self.pending) >= MAX_QUEUE:
                 raise QueueFull("The render queue is full. Try again shortly.")
-            self.items[job.id] = job
-            self.pending.append(job)
+            if isinstance(item, Job):
+                self.items[item.id] = item
+            self.pending.append(item)
             self.lock.notify_all()
-            return job.handle()
+
+    def start(self, request: SpeechRequest, source: str) -> dict:
+        params, plan, expected = self.library.resolve(request)
+        job = Job(params, source, plan, expected, request.replay_take_id)
+        self._enqueue(job)
+        return job.handle()
+
+    def audition(self, request: AuditionRequest, *, trace: bool = False) -> Future[bytes | dict]:
+        # Serialize inference on the same CPU engine, without a job ID or status record.
+        item = Audition(request, trace)
+        self._enqueue(item)
+        return item.result
 
     def _record_status(self, job: Job):
         try:
@@ -149,7 +174,7 @@ class Jobs:
         with self.lock:
             self._expire()
             active = [self.running] if self.running else []
-            return [j.status() for j in [*active, *self.pending]]
+            return [j.status() for j in [*active, *self.pending] if isinstance(j, Job)]
 
     def cancel(self, job_id: str) -> dict:
         with self.lock:
@@ -171,7 +196,11 @@ class Jobs:
         with self.lock:
             self.closed = True
             for job in list(self.pending):
-                self.cancel(job.id)
+                if isinstance(job, Audition):
+                    self.pending.remove(job)
+                    job.result.cancel()
+                else:
+                    self.cancel(job.id)
             if self.running:
                 self.cancel(self.running.id)
             self.lock.notify_all()
@@ -183,7 +212,14 @@ class Jobs:
                 self.lock.wait_for(lambda: self.closed or self.pending)
                 if self.closed:
                     return
-                self.running = job = self.pending.popleft()
+                job = self.pending.popleft()
+                if isinstance(job, Job):
+                    self.running = job
+            if isinstance(job, Audition):
+                self._audition(job)
+                # Do not retain the last clip while the worker waits for more work.
+                del job
+                continue
             try:
                 self._render(job)
             except Cancelled:
@@ -203,6 +239,57 @@ class Jobs:
                     self.running = None
                     self.lock.notify_all()
 
+    def _engine(self):
+        if self.engine is None:
+            from .engine import Engine
+
+            self.engine = Engine()
+        return self.engine
+
+    def _audition(self, item: Audition):
+        if not item.result.set_running_or_notify_cancel():
+            return
+        try:
+            req = item.request
+            # A free selection has new boundaries. A pass preview keeps the
+            # original script's pronunciation, speed, pauses and pitch anchors.
+            settings = req.settings.model_copy(
+                update={"lead_ms": 0, "tail_ms": 0, "anchor_end_sample": None}
+            )
+            if req.pass_index is None:
+                settings.pauses = []
+            plan = compile_plan(req.text, req.mode, settings)
+            if req.pass_index is not None or item.trace:
+                number = req.pass_index or 1
+                if number > len(plan.chunks):
+                    raise ValueError(f"Choose a pass from 1 to {len(plan.chunks)}.")
+                chunk = plan.chunks[number - 1]
+                if item.trace:
+                    trace = self._engine().pitch_trace(chunk, settings)
+                    trace.update(
+                        pass_index=number,
+                        pass_count=len(plan.chunks),
+                        targets=[
+                            t.model_dump() for t in targets(plan, req.mode) if t.pass_index == number
+                        ],
+                        warnings=plan.warnings,
+                    )
+                    item.result.set_result(trace)
+                    return
+                plan = Plan(chunks=[chunk], warnings=plan.warnings)
+            symbols = sum(len(c.phonemes) for c in plan.chunks) + len(plan.chunks) - 1
+            if len(plan.chunks) > 8 or symbols > LIMIT:
+                raise ValueError("Select up to 510 phoneme symbols across at most 8 lines to listen.")
+            silence = sum(p.ms for c in plan.chunks for p in c.pauses)
+            if (
+                silence + settings.gap_ms * (plan.chunks[-1].sentence - plan.chunks[0].sentence)
+                > 10_000
+            ):
+                raise ValueError("Select a shorter excerpt with at most 10 seconds of pauses.")
+            item.result.set_result(self._engine().audition(plan, settings))
+        except Exception as exc:
+            item.result.set_exception(exc)
+
     def _render(self, job: Job):
         def notify(phase: str, progress: float, message: str):
             with self.lock:
@@ -214,11 +301,7 @@ class Jobs:
         notify("planning", 0.015, "Preparing phonemes and timing")
         req = job.request
         plan = job.plan or compile_plan(req.text, req.mode, req.settings)
-        if self.engine is None:
-            from .engine import Engine
-
-            self.engine = Engine()
-        audio, render = self.engine.render(plan, req.settings, notify)
+        audio, render = self._engine().render(plan, req.settings, notify)
         if job.expected:
             actual = render["file_hashes"].copy()
             # A verified replay of a pre-alignment take can add the new sidecar.

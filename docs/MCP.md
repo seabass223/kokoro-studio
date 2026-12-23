@@ -55,6 +55,56 @@ To save a fresh blend without rendering first, call `save_voice` with complete s
 
 **5. Reuse or replay.** A new script can use `generate_speech({"voice_id":"sky-guide@1","text":"The sun is rising."})`. An exact repeat uses `generate_speech({"replay_take_id":"<returned id>"})`, optionally with a new `title` or `project`. The saved plan remains pinned even after voice revisions. The job fails if any WAV or previously saved alignment differs from its recorded checksum.
 
+## Direct a performance
+
+Call `pitch_guide({})` for presets and example deliveries. Decide what the speaker intends and which word carries it. A curious “Really?” and a skeptical “Really?” can use the same spelling. Try a rising finish for the first and a small dip followed by a rise for the second. Pitch is one cue to emotion. The voice, phrasing, timing and surrounding words also matter.
+
+| Intent | Preset | Starting strength | Direction |
+| --- | --- | --- | --- |
+| Curiosity | `question` | 0.8–1 | Lift the last meaningful word of a yes/no question. |
+| Confidence or closure | `fall` | 0.6–0.9 | Settle on the final word of the answer. |
+| Contrast | `emphasis` | 0.5–0.8 | Peak on the word that corrects an assumption, then return. |
+| Warmth or sympathy | `soften` | 0.4–0.6 | Ease down on one reassuring word. Try slowing that sentence slightly. |
+| Delight | `excited` | 0.6–0.8 | Lift the key word early and finish a little higher. |
+| Doubt or hesitation | `uncertain` | 0.5–0.8 | Dip then rise. A short pause before the key word can help. |
+
+**Try the same line two ways.** Pass this object to `preview_speech`. Check the resolved `plan.warnings` and `pitch_targets`. Each target gives the exact word, occurrence, sounds and pass.
+
+```json
+{
+  "voice_id": "reader@1",
+  "text": "Can you find the moon?",
+  "settings": {
+    "pitch": [{"word": "moon", "preset": "question", "strength": 1}]
+  }
+}
+```
+
+1. Call `audition_speech` with the same object. Compare with `"pitch": []` for the original delivery. Both calls return an inline WAV in memory. They create no job, take, file or delivery event. Playback is up to the host.
+2. For a multi-sentence script, keep the full text and add `pass_index` to `audition_speech` or `pitch_guide`. It selects one chunk, starting at 1. For the two-sentence demo, use 2 for “Can you find the moon?”. This preserves occurrence counts, inline pronunciations, line speed and pauses. Leading and trailing padding are omitted. A preview allows up to ten seconds of pauses.
+3. Send the chosen object to `generate_speech` without `pass_index`. The recipe records both the requested cues and their resolved curves. Use `replay_take_id` for the verified performance.
+
+**Fine control.** Each cue applies to one occurrence of a word. Text labels ignore case. Phoneme labels match the raw group exactly, including stress and case, without surrounding punctuation. `occurrence` starts at 1 across the full script. Supply one cue per occurrence, up to 256 cues. Missing targets produce warnings. A supplied list replaces inherited voice cues.
+
+- Use either `preset` or `points`. The latter takes 2–9 evenly spaced targets from −6 to +6 semitones relative to the starting pitch. `[0,0,1,3,5]` gives a rising finish. `[0,0]` aims for a level pitch. Use an empty cue list to restore natural intonation.
+- `strength` blends the natural pitch at 0 with the full target at 1. The engine smooths voiced joins and limits changes to nine semitones per frame. Unvoiced sounds and silence retain their original values. The duration prediction stays intact.
+- Use `phone_start` for a single sound or add an inclusive `phone_end` to extend it. Count from 1 in the target's `phones` list. Stress and length marks stay with their sound. This example focuses on the “oo” and final “n”.
+
+```json
+{
+  "voice_id": "reader@1",
+  "mode": "phonemes",
+  "text": "kæn ju fˈInd ðə mˈun?",
+  "settings": {
+    "pitch": [{"word": "mˈun", "phone_start": 2, "phone_end": 3, "points": [0,-1,0,2,4]}]
+  }
+}
+```
+
+With a script, `pitch_guide` runs the predictor without saving audio. Check `structuredContent.trace.edits` for a few before-and-after measurements per cue or a note about insufficient voicing. The full `natural_hz` and `edited_hz` arrays give model pitches before varispeed, room and other effects. `edges` maps zero-based symbol offsets to frames, each 12.5 ms. For a target, slice from `edges[offsets[0]]` up to but excluding `edges[offsets[-1]]`. Values below `voiced_hz` indicate unreliable or unvoiced frames. Use the finished WAV's alignment for animation.
+
+When moving from text to phonemes, use the `phoneme_script` and `phoneme_pitch` returned by `preview_speech`. Set `mode` to `phonemes` and replace `settings.pitch` with `phoneme_pitch` to carry over matching edits. Check the plan again after rewriting a word. A joined or expanded pronunciation can change the word boundaries.
+
 ## Lip sync
 
 Studio 1.1 and later return `"alignment": true` in both `list_voices` structured content and `GET /api/health`. No extra render option is needed. Use plain English text and a pinned text voice such as `reader@1` for FaceCue.
@@ -107,7 +157,10 @@ Open `outputs/facecue/preview.html` and select “I'd” to check the nod after 
 | `list_voices` | No arguments. Returns the latest saved revisions, base presets, cached flags, language names and `alignment` support. |
 | `get_voice` | `voice_id` accepts a base preset, a saved ID or a pinned ID such as `reader@1`. |
 | `save_voice` | Supply `voice_id` and either `settings` or `from_take_id`. Optional `name` and `expected_version`. When saving settings directly, optional `mode` and `sample_text` are also accepted. A new ID omits `expected_version`. Revisions require the current version and complete settings. |
-| `preview_speech` | `text`, optional `mode`, `voice_id`, `settings`. Use `mode:"phonemes"` with the returned `phoneme_script` and the same settings to edit sounds directly. |
+| `preview_speech` | `text`, optional `mode`, `voice_id`, `settings`. Returns the plan, `pitch_targets`, `pitch_presets`, `phoneme_script` and `phoneme_pitch`. |
+| `pitch_guide` | No arguments for direction, presets and examples. Supply `text` and optional `voice_id`, `mode`, `settings`, `pass_index` to inspect a pitch curve. |
+| `audition_speech` | Same input as `preview_speech`, plus optional `pass_index` (default 1). Returns one pass as an inline WAV without saving. |
+| `audition_phonemes` | App-only listening control. Takes `text`, the form's current `settings` and optional `mode` (default `phonemes`). Runs a short excerpt on the shared CPU worker and returns inline WAV audio. No job ID, take, resource or delivery notification is created. |
 | `generate_speech` | Same render inputs plus optional `title` and `project`. Alternatively, supply `replay_take_id`. The default headless base voice is `af_heart`. |
 | `job_status` | `jobId`, optional `waitMs`. Progress ranges from 0 to 1. |
 | `job_cancel` | `jobId`. Cancels pending work immediately and active work cooperatively. |
@@ -127,6 +180,7 @@ When generating or previewing, omitted fields inherit from the chosen revision. 
 | `language` | `en-us`, `en-gb`, `es`, `fr-fr`, `hi`, `it`, `pt-br`, `ja` or `zh`. Use raw phonemes for the last two. |
 | `speed`, `sentence_speeds` | Multipliers 0.5–2.0. A null or absent list element uses `speed`. Indices follow sentences or raw lines. |
 | `style_row` | Null selects a row by symbol count. An integer from 1 to 510 fixes the style for all passes. |
+| `pitch` | Word cues with `word`, either `preset` or `points`, and optional `occurrence`, `strength`, `phone_start`, `phone_end`. See [Direct a performance](#direct-a-performance). |
 | `pronunciations` | Dictionary of words or phrases to Kokoro symbols. Inline `[word](/wˈɜɹd/)` wins. Use `ˈ` and `ˌ` for stress. |
 | `pauses` | List of objects with `after`, `ms` from 1 to 10000, optional `occurrence` starting at 1. Inline `[180ms]` is a single-use break. Raw mode ignores word cues and dictionary entries. |
 | `gap_ms`, `lead_ms`, `tail_ms` | Each 0–10000. The default gap is 120 ms. Lead and tail default to 0. |

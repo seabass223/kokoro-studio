@@ -106,6 +106,7 @@ export function Range({
   min = 0,
   max = 100,
   step = 1,
+  disabled = false,
   onChange,
 }: {
   label: string
@@ -113,11 +114,13 @@ export function Range({
   min?: number
   max?: number
   step?: number
+  disabled?: boolean
   onChange: (n: number) => void
 }) {
   return (
     <input
       className="fader"
+      disabled={disabled}
       type="range"
       aria-label={label}
       min={min}

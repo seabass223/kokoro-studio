@@ -113,7 +113,7 @@ export function SaveDialog({
         {draft.text.trim() && (
           <Toggle label="Include current script as a sample" on={sample} update={setSample} />
         )}
-        <p>Includes the mix, delivery, pronunciation dictionary, pause cues and finishing settings.</p>
+        <p>Includes the mix, delivery, pronunciations, pitch edits, pauses and finishing settings.</p>
         {problem && (
           <p className="danger-text" role="alert">
             {problem}
@@ -327,7 +327,7 @@ export function Connect({ info, close }: { info: StudioInfo; close: () => void }
         </p>
         <label>
           Example tool arguments
-          <CopyValue value={JSON.stringify({ voice_id: 'reader', text: "The sun is rising." }, null, 2)} />
+          <CopyValue value={JSON.stringify({ voice_id: 'reader', text: 'The sun is rising.' }, null, 2)} />
         </label>
         <p>Library location</p>
         <code>{info.library}</code>
@@ -373,6 +373,32 @@ export function Guide({
           Text uses {catalog.languages[settings.language]} pronunciation. Phonemes mode takes Kokoro symbols
           directly, one line per pass. Use it for Japanese or Mandarin.
         </p>
+        <h3>Sound keyboard</h3>
+        <p>
+          Open Pronounce and use From spelling to get a starting point, or choose Sound keyboard in Phonemes
+          mode. Search for “sh” or “ship”. The speaker plays the example. Choose <code>ʃ</code> to insert it
+          or replace the selected sounds. In <code>ʃˈɪp</code>, replace <code>ʃ</code> with <code>ʧ</code> to
+          change “ship” to “chip”.
+        </p>
+        <p>
+          Highlight text or phonemes and choose Play selection. You can also select words in Preview phonemes.
+          Listening uses your current mix without saving a take. Try up to 510 symbols at a time.
+        </p>
+        <h3>Pitch editor</h3>
+        <p>
+          Highlight “moon” in Text or <code>mˈun</code> in Phonemes and choose Pitch. Try Question for a
+          rising finish. Choose a sound to narrow the edit, or Shift-click a second sound to extend it.
+          Drag a point or use the arrow keys. Zero is the starting pitch. Strength blends the target with
+          the voice’s natural pitch. A green dot marks an edited word.
+        </p>
+        <p>
+          Compare Play original and Play edit in context. Apply pitch underlines the edited word or sounds
+          in Script. Play line follows the cursor. Use the play button beside a word to hear its edited line
+          from anywhere in the script. Click its curve to adjust the pitch.
+        </p>
+        <p>
+          Reset word or Reset all restores natural pitch. Save the voice to reuse edits on matching words.
+        </p>
         <h3>Finishing</h3>
         <p>
           Varispeed changes speed and pitch after synthesis. This mix is set to {percent(settings.varispeed)}.
@@ -382,7 +408,8 @@ export function Guide({
         </p>
         <h3>Shortcuts</h3>
         <p>
-          <kbd>Ctrl Enter</kbd> Generate · <kbd>Ctrl S</kbd> Save voice · <kbd>Esc</kbd> Close dialog
+          <kbd>Alt Enter</kbd> Listen in the editor · <kbd>Ctrl Enter</kbd> Generate · <kbd>Ctrl S</kbd> Save
+          voice · <kbd>Esc</kbd> Close dialog
         </p>
       </div>
     </Dialog>

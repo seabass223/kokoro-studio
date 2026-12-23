@@ -175,8 +175,26 @@ export function TakeDialog({
             {t.voice_name}
             {t.version ? ' v' + t.version : ''} · {t.seconds.toFixed(3)} seconds · {t.sample_rate / 1000} kHz{' '}
             {t.channels === 2 ? 'stereo' : 'mono'} · {audio.peak_dbfs} dBFS peak ·{' '}
-            {audio.pitch_change_semitones.toFixed(2)} st
+            {audio.pitch_change_semitones.toFixed(2)} st from varispeed
           </p>
+          {!!data?.recipe.request.settings.pitch?.length && (
+            <p>
+              Pitch edits ·{' '}
+              {data.recipe.request.settings.pitch
+                .map(
+                  (c) =>
+                    c.word +
+                    ' #' +
+                    (c.occurrence ?? 1) +
+                    ' (' +
+                    (c.preset ?? 'custom') +
+                    ', ' +
+                    percent(c.strength ?? 1) +
+                    ')',
+                )
+                .join(' · ')}
+            </p>
+          )}
           {data && (
             <p className="take-mix">
               {Object.entries(data.recipe.render.ratios ?? {}).map(([name, r]) => (
